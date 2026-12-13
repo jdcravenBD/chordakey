@@ -1,0 +1,28 @@
+Instrument sounds: real recordings, all released under CC0 1.0 (public domain dedication).
+https://creativecommons.org/publicdomain/zero/1.0/
+
+They were trimmed, levelled, faded out and saved as mono Ogg Vorbis by
+packaging/prepare_sounds.py (one file per sampled note, named by MIDI number; C4 = 60).
+Notes between samples are played by speeding up / slowing down the nearest sample.
+
+steel/  Steel-string acoustic guitar: 2017 Martin HD28 Vintage Series, recorded by Jeff Learman
+        for the Discord SFZ GM Bank ("026-Acoustic Guitar (steel)"). Licence in the SFZ: CC0.
+        https://github.com/sfzinstruments/Discord-SFZ-GM-Bank (Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_*.wav)
+
+bass/   Electric bass, finger style: "Killer Bass" by Karoryfer (karoryfer.com), as included in the
+        Discord SFZ GM Bank ("034-Electric Bass (finger)", velocity layer 4 only). Licence in the SFZ: CC0.
+        https://github.com/sfzinstruments/Discord-SFZ-GM-Bank (Discord GM/Melodic/034-Electric Bass (finger)/killer_bass_*_vl4.wav)
+
+nylon/  Nylon-string guitar: FreePats "Spanish classical guitar" (2019-06-18), by roberto@zenvoid.org. CC0.
+        https://freepats.zenvoid.org/Guitar/acoustic-guitar.html (SpanishClassicalGuitar-SFZ+FLAC-20190618.7z)
+
+uke/    Ukulele: FreePats "Ukulele" (2026-08-11), a Flight Fireball tenor ukulele recorded by Mateusz Dabrowski. CC0.
+        https://freepats.zenvoid.org/GuitarFamily/ukulele.html (Ukulele-SFZ+FLAC-20260811.7z; pitched notes only,
+        tuning fixes from its SFZ kept in sounds.json as cents)
+
+banjo/  Banjo: "ganjo", an SX 6-string banjo recorded, edited and mapped by itsclipping. CC0.
+        https://github.com/sfzinstruments/ganjo (first round-robin of each note only)
+
+click/  Metronome click: claves, from VSCO 2 Community Edition by Sam Gossner / Versilian Studios. CC0.
+        https://github.com/sgossner/VSCO-2-CE (Percussion/Claves1_Hit_v3_rr1_Sum.wav -> hi.ogg,
+        Percussion/Claves1_Hit_v2_rr1_Sum.wav -> lo.ogg). Trimmed by packaging/prepare_click.py.

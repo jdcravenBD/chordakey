@@ -1,0 +1,6 @@
+Photo textures of the realistic neck (both CC0: free for any use, no credit required).
+Prepared by packaging/prepare_textures.py (cropped, tinted).
+
+maple.jpg  "White Maple Veneer" by Jenelle van Heerden, Poly Haven  https://polyhaven.com/a/white_maple_veneer
+bone.jpg   "Ivory 002 A", ambientCG  https://ambientcg.com/view?id=Ivory002A
+rosewood.jpg  "Rosewood Veneer 02" by Jenelle van Heerden, Poly Haven  https://polyhaven.com/a/rosewood_veneer_02

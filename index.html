@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ChordaKey</title>
+  <meta name="chordakey-target" content="web">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ChordaKey">
+  <meta name="theme-color" content="#e6e8ec">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Title bar: logo, menus, quick access toolbar, document name, command search -->
+  <header id="titlebar">
+    <div id="logo"></div>
+    <nav id="menubar"></nav>
+    <div id="qat"></div>
+    <div id="doc-title"><span id="doc-name"></span></div>
+    <label id="search">
+      <span id="search-icon"></span>
+      <input id="search-input" type="text" placeholder="Search Commands" spellcheck="false" autocomplete="off">
+      <kbd>Ctrl+F</kbd>
+    </label>
+    <div id="search-results" class="popup" hidden></div>
+    <button id="help-btn" class="icon-btn" data-cmd="shortcuts"></button>
+  </header>
+
+  <!-- Document tabs: one per open project, named as its file in the Projects folder (app.js renderDocTabs) -->
+  <div id="doc-tabs" role="tablist"></div>
+
+  <div id="workspace">
+    <!-- Left panel: option pop-ups, then the Info panel -->
+    <aside id="sidebar">
+      <div id="side-tabs">
+        <button class="side-tab active" data-pane="tree" data-label="Setup"></button>
+        <span class="side-tabs-fill"></span>
+      </div>
+      <div id="tree-pane" class="side-pane">
+        <div id="options" role="group" aria-label="Options"></div>
+        <section id="info-panel" aria-label="Info">
+          <header class="info-head">Info</header>
+          <div id="info"></div>
+        </section>
+      </div>
+    </aside>
+    <div id="splitter"><button id="splitter-grip" title="Hide or show the side panel">‹</button></div>
+
+    <div id="graphics">
+      <main id="viewport">
+        <!-- One row over the neck: tools (left), the view switch (centre), the view's own choice + the legend button (right) -->
+        <div id="view-bar">
+          <div id="hud"></div>
+          <div id="view-switch"></div>
+          <div id="view-right"><span id="view-sub"></span><span id="legend-btn" role="img" aria-label="Legend"></span></div>
+        </div>
+        <div id="neck-area">
+          <div id="board-wrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
+          <div id="board-msg" hidden></div>
+        </div>
+        <!-- The caption line: what is shown, its controls, then the play controls (#play-bar, made in app.js) and Clear -->
+        <div id="board-caption"></div>
+        <div id="busy" hidden><div class="spinner"></div><span id="busy-text">Working…</span></div>
+        <div id="error" hidden></div>
+      </main>
+      <div id="chart-splitter"><button id="chart-grip" title="Show or hide the chord chart"><span>‹</span></button></div>
+      <div id="chart-pane" hidden>
+        <div id="chart"></div>
+      </div>
+      <!-- Progressions: its own pane under the chart, with its own splitter + grip -->
+      <div id="prog-splitter" hidden><button id="prog-grip" title="Show or hide Progressions"><span>‹</span></button></div>
+      <div id="prog-pane" hidden>
+        <div id="prog"></div>
+      </div>
+    </div>
+    <nav id="taskstrip"></nav>
+  </div>
+
+  <footer id="bottom">
+    <div id="model-tabs">
+      <span class="tab-nav">⏮</span><span class="tab-nav">◀</span><span class="tab-nav">▶</span><span class="tab-nav">⏭</span>
+      <button class="model-tab active" data-tab="board">Fretboard</button>
+      <button class="model-tab" data-tab="chart">Chord Chart</button>
+      <button class="model-tab" data-tab="prog">Progressions</button>
+    </div>
+    <div id="statusbar">
+      <span id="version"></span>
+      <span class="grow"></span>
+      <span id="status-msg"></span>
+      <span class="seg" id="stat-instrument"></span>
+      <span class="seg" id="stat-tuning"></span>
+      <span class="seg" id="stat-key"></span>
+    </div>
+  </footer>
+
+  <div id="tooltip" hidden></div>
+  <div id="legend-pop" hidden></div>
+  <div id="menu" class="popup" hidden></div>
+  <div id="modal-backdrop" hidden><div id="modal" role="dialog"></div></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
