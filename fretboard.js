@@ -17,6 +17,8 @@
 //   wood: 'maple' | 'rosewood': the fretboard wood (photo textures in textures/)
 //   capo: fret the capo sits on (0 = none): a plain dark bar just behind that fret wire, and the frets below it shaded.
 //         A short string that starts above the capo (banjo) is not under it.
+//   turn: 0, or 90 / -90 when the app turns the whole drawing that way with CSS (the phone held upright: the neck runs
+//         down the screen). Words, numbers and note boxes are then turned back, so they still read upright.
 // })
 // Note boxes look the same whether or not a chord is shown: lit ones keep their scale colours and outline, the
 // others only fade.
@@ -73,7 +75,7 @@ export const WOODS = ['maple', 'rosewood']; // fretboard woods (textures/<wood>.
 const NOTE_BOX = [26, 20, 6];
 
 export function renderBoard(svg, { strings, pitches = null, starts = null, frets = 15, lefty = false, marks = [], shape = null,
-  inlays = INLAYS, doubles = DOUBLE_INLAYS, wood = 'maple', capo = 0 }) {
+  inlays = INLAYS, doubles = DOUBLE_INLAYS, wood = 'maple', capo = 0, turn = 0 }) {
   const n = strings.length;
   const xs = fretX(frets);
   const W = boardWidth(frets);
@@ -86,6 +88,8 @@ export function renderBoard(svg, { strings, pitches = null, starts = null, frets
   const startOf = (i) => starts?.[i] || 0;
   const mutedString = (i) => !!shape && shape.frets[i] < 0;
   const frettedString = (i) => !!shape && shape.frets[i] > 0;
+  // Turns a word or a note box back upright around (x, y) when the drawing is turned (see turn).
+  const upright = (node, x, y) => { if (turn) node.setAttribute('transform', `rotate(${-turn} ${x} ${y})`); return node; };
 
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.replaceChildren();
@@ -98,7 +102,7 @@ export function renderBoard(svg, { strings, pitches = null, starts = null, frets
   for (let f = 1; f <= frets; f++) {
     const num = s('text', { x: X(cellX(f)), y: boardH + 16, 'text-anchor': 'middle', class: 'fret-num' });
     num.textContent = f;
-    svg.append(num);
+    svg.append(upright(num, X(cellX(f)), boardH + 12));
   }
 
   // String names sit where the open-string note goes; when the open string is in the key, its note box takes the
@@ -109,7 +113,7 @@ export function renderBoard(svg, { strings, pitches = null, starts = null, frets
     if (openMarked.has(i)) continue;
     const label = s('text', { x: X(cellX(startOf(i))), y: yOf(i) + 4, 'text-anchor': 'middle', class: 'string-name', opacity: mutedString(i) ? 0.45 : frettedString(i) ? 0.3 : null });
     label.textContent = strings[i];
-    svg.append(label);
+    svg.append(upright(label, X(cellX(startOf(i))), yOf(i)));
   }
 
   // Inlays. Single dots sit in the middle of the board (on the middle string of a 7-string, like a real one);
@@ -239,7 +243,7 @@ export function renderBoard(svg, { strings, pitches = null, starts = null, frets
       const at = st && st >= capo ? xs[st] - 12 : capo ? xs[capo - 1] - (capo > 1 ? 12 : 7) : GEOM.openW - 7;
       const t = s('text', { x: X(at), y: yOf(i) + 4.5, 'text-anchor': 'middle', class: 'muted-x' });
       t.textContent = '×';
-      svg.append(t);
+      svg.append(upright(t, X(at), yOf(i)));
     });
   }
 
@@ -278,6 +282,6 @@ export function renderBoard(svg, { strings, pitches = null, starts = null, frets
       ft.textContent = m.finger;
       g.append(ft);
     }
-    svg.append(g);
+    svg.append(upright(g, cx, cy));
   }
 }

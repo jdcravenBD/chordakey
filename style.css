@@ -1274,3 +1274,80 @@ body.pg-sizing, body.pg-sizing * { cursor: ew-resize !important; }
 .pg-block.short .pg-name { padding-right: 2px; }
 .pg-block.short .pg-num { padding-right: 0; }
 .pg-sec.skip { opacity: 0.5; }
+
+/* ---------- Phone layout (body.phone, set by setupPhone in app.js; the web version on a phone) ----------
+   The neck runs along the phone's long side: upright (data-orient="upright") it runs down the screen in a column on
+   the left, sideways it runs across; the panel (#phone-panel: Setup, Chords or Progressions, picked in #phone-tabs)
+   sits on the right. Nothing here applies to the desktop layout. */
+body.phone {
+  grid-template-rows: auto minmax(0, 1fr) auto; box-sizing: border-box; font-size: 13px;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+body.phone input, body.phone textarea { font-size: 16px; } /* smaller text makes iPhone zoom in on the box */
+body.phone #doc-tabs, body.phone #menubar, body.phone #search, body.phone #search-results, body.phone #help-btn, body.phone #logo,
+body.phone #splitter, body.phone #taskstrip, body.phone #chart-splitter, body.phone #prog-splitter, body.phone #model-tabs, body.phone #statusbar,
+body.phone #side-tabs, body.phone #legend-btn { display: none !important; }
+body.phone #titlebar { height: 44px; padding: 0 6px; gap: 2px; }
+body.phone #titlebar .icon-btn { min-width: 38px; height: 38px; }
+body.phone #qat { margin-left: 0; padding-left: 0; border-left: none; }
+body.phone #qat > :not([data-cmd="undo"]):not([data-cmd="redo"]) { display: none; }
+body.phone #doc-title { pointer-events: auto; padding: 0 4px; display: flex; justify-content: center; }
+#phone-doc { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 34px; padding: 0 10px; border: none; border-radius: 8px; background: none; font-size: 15px; font-weight: 600; color: var(--text); }
+#phone-doc:active, #phone-doc.open { background: var(--hover); }
+#phone-doc .pd-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#phone-doc .pd-dot { color: var(--accent); }
+#phone-doc .pd-caret { display: flex; color: var(--muted); }
+
+/* The fretboard area: a grid of the view bar, the neck, the panel and the caption. */
+body.phone #viewport { display: grid; overflow: hidden; scrollbar-gutter: auto; justify-content: stretch; }
+body.phone[data-orient="upright"] #viewport { grid-template-columns: var(--neck-w, 200px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "bar bar" "neck panel" "cap cap"; }
+body.phone[data-orient="sideways"] #viewport { grid-template-columns: minmax(0, 1fr) minmax(250px, 40%); grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "bar panel" "neck panel" "cap panel"; }
+body.phone #view-bar { grid-area: bar; padding: 4px 6px 4px; }
+body.phone #neck-area { grid-area: neck; min-width: 0; min-height: 0; overflow: hidden; }
+body.phone[data-orient="sideways"] #neck-area { display: flex; align-items: center; }
+body.phone #board-wrap { margin: 0; padding: 4px 0 3px; touch-action: none; }
+body.phone[data-orient="sideways"] #board-wrap { flex: 1; min-width: 0; }
+body.phone #board-wrap.turned { position: absolute; top: 0; left: 0; box-sizing: border-box; transform-origin: 0 0; }
+body.phone #board-msg { left: 4px; right: 4px; }
+body.phone #board-msg span { font-size: 13px; padding: 6px 10px; text-align: center; }
+body.phone #board-caption { grid-area: cap; height: auto; min-height: 36px; padding: 2px 8px; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--border); background: var(--panel); }
+body.phone #board-caption::-webkit-scrollbar { display: none; }
+body.phone[data-orient="sideways"] #board-caption { border-top: none; background: none; min-height: 32px; }
+
+/* The panel beside the neck: one of Setup, Chords, Progressions (the others are [hidden]). */
+#phone-panel { grid-area: panel; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--border-strong); }
+#phone-panel > #sidebar, #phone-panel > #chart-pane, #phone-panel > #prog-pane { flex: 1 1 auto; min-height: 0; width: auto !important; height: auto !important; border: none; }
+body.phone #tree-pane { flex: 1; min-height: 0; }
+body.phone #options { grid-template-columns: 38px minmax(0, 1fr); padding: 8px 6px 6px; }
+body.phone .mac-popup.tile.opt-scale { grid-column: 2; grid-row: 1; }
+body.phone .mac-popup.tile.opt-key { grid-column: 1 / -1; grid-row: 2; }
+body.phone .mac-popup.tile.opt-instrument { grid-column: 1 / -1; grid-row: 3; }
+body.phone .mac-popup.tile.opt-tuning { grid-column: 1 / -1; grid-row: 4; }
+body.phone .mac-popup.tile.opt-capo { grid-column: 1 / -1; grid-row: 5; }
+body.phone #info { padding: 0 8px 10px; }
+/* The chart: one column of chords at a time upright, two sideways; swipe sideways from note to note. */
+body.phone .chart-head { overflow-x: auto; scrollbar-width: none; gap: 8px; padding: 4px 6px; }
+body.phone .chart-head::-webkit-scrollbar { display: none; }
+body.phone .chart-body { container-type: inline-size; scroll-snap-type: x mandatory; scroll-padding: 0 6px; padding: 6px; scrollbar-gutter: auto; }
+body.phone .chart-cols, body.phone .chart-cols.all { grid-template-columns: repeat(var(--n), 100cqw); gap: 6px; }
+body.phone[data-orient="sideways"] .chart-cols, body.phone[data-orient="sideways"] .chart-cols.all { grid-template-columns: repeat(var(--n), calc((100cqw - 6px) / 2)); }
+body.phone .ccol { scroll-snap-align: start; }
+body.phone .chord { min-height: 30px; }
+body.phone .prog-head { overflow-x: auto; scrollbar-width: none; }
+
+/* The tab bar at the bottom. */
+#phone-tabs { display: flex; border-top: 1px solid var(--border-strong); background: var(--title-bg); padding-bottom: env(safe-area-inset-bottom); }
+.phone-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 5px; border: none; background: none; color: var(--muted); font-size: 10.5px; font-weight: 600; }
+.phone-tab .ico { width: 22px; height: 22px; opacity: 0.6; }
+.phone-tab.on { color: var(--accent); }
+.phone-tab.on .ico { opacity: 1; }
+body.phone #modal { max-width: calc(100vw - 20px); max-height: calc(100vh - 40px); }
+body.phone #menu.popup { max-width: calc(100vw - 16px); }
+body.phone #menu .item { height: 34px; font-size: 14px; }
+body.phone #doc-name, body.phone #hud .wood-pick, body.phone #hud .sep { display: none; }
+body.phone #view-bar { gap: 6px; }
+body.phone .pg-add.empty { min-width: 0; padding: 4px 8px; height: auto; min-height: 52px; cursor: pointer; }
+body.phone .pg-strip { flex-wrap: wrap; }

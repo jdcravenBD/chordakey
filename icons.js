@@ -72,6 +72,7 @@ export const ICONS = {
   metronome: `<path d="M9.2 3h5.6l4.2 18H5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7.2 15.5h9.6" stroke="currentColor" stroke-width="1.5"/><path d="M12 15.5l5.5-10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.6" cy="8.9" r="1.4" fill="currentColor"/>`,
   progression: `<rect x="2" y="7" width="5" height="10" rx="1.2" fill="${BL}" stroke="${BD}" stroke-width="1.1"/><rect x="9.5" y="7" width="5" height="10" rx="1.2" fill="${B}" stroke="${BD}" stroke-width="1.1"/><rect x="17" y="7" width="5" height="10" rx="1.2" fill="${Y}" stroke="${YD}" stroke-width="1.1"/>`,
   plus: `<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>`,
+  menu: `<path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>`,
 };
 
 export function icon(name, size = 16, cls = '') {

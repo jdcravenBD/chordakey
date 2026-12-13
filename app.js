@@ -17,6 +17,10 @@ import {
 // packaging/build_web.py says so in a <meta>; ?web on the dev server tries it from the source folder.
 const DEV = new URLSearchParams(location.search).has('dev');
 const WEB = new URLSearchParams(location.search).has('web') || !!document.querySelector('meta[name="chordakey-target"][content="web"]');
+// PHONE = the phone layout (see setupPhone): a touch screen whose short side is under 600 px (a phone, not a tablet),
+// never in the desktop app. ?phone forces it (testing in a browser), ?nophone turns it off.
+const PHONE = !window.pywebview && !new URLSearchParams(location.search).has('nophone') && (new URLSearchParams(location.search).has('phone')
+  || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600));
 
 function apiReady() {
   if (WEB || DEV || window.pywebview?.api) return Promise.resolve();
@@ -378,7 +382,8 @@ function setView(v, { quiet = false } = {}) {
   view = v;
   if (v === 'chord') {
     revealShape = true;
-    if (!selectedChord && !prefs.chartOpen) setChartOpen(true);
+    if (!selectedChord && PHONE) setPhoneTab('chart');
+    else if (!selectedChord && !prefs.chartOpen) setChartOpen(true);
   } else {
     // The Scale view unpicks the chord in the chart too (user): nothing stays orange that the neck doesn't show.
     revealPos = true;
@@ -814,7 +819,7 @@ const CMD = {
   chordsAll: { label: 'Every Chord', short: 'All', icon: 'chart', key: 'E', tip: 'Show every chord type on all 12 notes. The ones that fit the key stand out; the rest are greyed.', checked: () => prefs.chordMode === 'all', run: () => setChordMode('all') },
   chordsFav: { label: 'Favorites Column', short: 'Favorites', icon: 'star', key: 'V', tip: 'A column at the front of the chart with all your favourite chords. Right-click a chord to make it a favourite.', checked: () => prefs.favCol, run: () => setFavCol(!prefs.favCol) },
   favChord: { label: 'Favorite the Chord Shown', icon: 'star', key: '*', tip: 'Add the chord shown on the neck to your favourites, or take it out.', checked: () => !!selectedChord && isFav(selectedChord), enabled: () => !!selectedChord, run: () => toggleFav(selectedChord) },
-  chartFilter: { label: 'Chord Chart Filter', icon: 'filter', tip: 'Choose which chords the chart shows (borrowed, favourites, main chords, kinds, feels) and how each column is sorted.', run: () => { if (!prefs.chartOpen) setChartOpen(true); toggleFilterPop(); } },
+  chartFilter: { label: 'Chord Chart Filter', icon: 'filter', tip: 'Choose which chords the chart shows (borrowed, favourites, main chords, kinds, feels) and how each column is sorted.', run: () => { if (PHONE) setPhoneTab('chart'); else if (!prefs.chartOpen) setChartOpen(true); toggleFilterPop(); } },
   filterMain: { label: 'Main Chords Only', icon: 'chord', tip: 'Show only the key’s own triads and 7ths (I, ii, iii…), plus the borrowed ones when Borrowed is on.', checked: () => prefs.chartMain, run: () => setChartFilter({ chartMain: !prefs.chartMain }) },
   sortUsual: { label: 'Usual Order', short: 'Usual', icon: 'chord', tip: 'Each column in the usual order: the main chords first, then by kind.', checked: () => prefs.chartSort !== 'feel', run: () => setChartFilter({ chartSort: 'usual' }) },
   sortFeel: { label: 'Sort by Feel', short: 'By Feel', icon: 'chord', tip: 'Each column sorted by mood: bright, sad, jazzy, bluesy and rock, open and floating, tense.', checked: () => prefs.chartSort === 'feel', run: () => setChartFilter({ chartSort: 'feel' }) },
@@ -965,7 +970,7 @@ let menuState = null;
 const menuSpec = (spec) => {
   if (typeof spec !== 'string') return spec;
   const c = CMD[spec];
-  return { label: c.label, icon: c.icon, checked: !!c.checked?.(), disabled: !cmdEnabled(c), right: c.soon ? 'Coming soon' : c.key, run: () => runCmd(spec) };
+  return { label: c.label, icon: c.icon, checked: !!c.checked?.(), disabled: !cmdEnabled(c), right: c.soon ? 'Coming soon' : PHONE ? null : c.key, run: () => runCmd(spec) }; // no keyboard on a phone
 };
 function menuItem(spec, lead) {
   if (spec === '-') return el('div', { class: 'sep' });
@@ -1308,6 +1313,7 @@ function hideTooltip() { clearTimeout(tipTimer); tipTarget = null; $('tooltip').
 // gets none. An element can still ask for one with data-tip-keep.
 const iconOnly = (t) => !t.textContent.replace(/[\s▾◀▶‹›]/g, '');
 document.addEventListener('mouseover', (e) => {
+  if (PHONE) return; // no hover on a touch screen
   let t = e.target.closest?.('[data-cmd], [data-tip], [data-tip-title]');
   if (t && ((!t.hasAttribute('data-tip-keep') && !iconOnly(t)) || t.hasAttribute('data-no-tip'))) t = null;
   if (t === tipTarget) return;
@@ -1560,6 +1566,7 @@ function applyLayoutPrefs() {
     t.classList.toggle('active', !!on[t.dataset.tab]);
     t.setAttribute('aria-pressed', String(!!on[t.dataset.tab]));
   }
+  showPhoneTab();
 }
 
 // ---------- Fretboard ----------
@@ -1614,7 +1621,7 @@ function drawBoard() {
   });
   const i = inst();
   renderBoard($('board'), { strings: t.strings.map(pretty), pitches: t.pitches, starts, frets: neckFrets(), lefty: prefs.lefty, marks, shape,
-    inlays: i.inlays, doubles: i.doubles, wood: prefs.wood, capo: state.capo });
+    inlays: i.inlays, doubles: i.doubles, wood: prefs.wood, capo: state.capo, turn: neckTurn() });
   drawCaption(chord, info, pinfo); // first: its height counts in the layout
   sizeBoard();
   if (shape && revealShape) scrollToShape(shape);
@@ -1640,7 +1647,7 @@ function updateBoardMsg() {
   const msg = $('board-msg');
   const waiting = view === 'chord' && !selectedChord;
   msg.hidden = !waiting;
-  if (waiting) msg.replaceChildren(el('span', {}, prefs.chartOpen ? 'Pick a chord in the Chord Chart below ↓' : 'Open the Chord Chart (C) and pick a chord'));
+  if (waiting) msg.replaceChildren(el('span', {}, PHONE ? 'Pick a chord in Chords' : prefs.chartOpen ? 'Pick a chord in the Chord Chart below ↓' : 'Open the Chord Chart (C) and pick a chord'));
 }
 
 // The chord finder on the neck: the notes held (with finger numbers when the hand can hold them), × on muted strings,
@@ -1668,7 +1675,7 @@ function drawFinderBoard() {
   });
   const i = inst();
   renderBoard($('board'), { strings: t.strings.map(pretty), pitches: t.pitches, starts: t.starts, frets: neckFrets(), lefty: prefs.lefty, marks,
-    shape: { frets: shape.frets, barres: shape.barres }, inlays: i.inlays, doubles: i.doubles, wood: prefs.wood, capo: state.capo });
+    shape: { frets: shape.frets, barres: shape.barres }, inlays: i.inlays, doubles: i.doubles, wood: prefs.wood, capo: state.capo, turn: neckTurn() });
   drawFinderCaption(r);
   sizeBoard();
 }
@@ -1762,6 +1769,7 @@ const MIN_VIEW_PX = 760, MIN_CHART = 120, MAX_CHART = 600, MIN_PROG = 60;
 const chartHeadH = () => $('chart').querySelector('.chart-head')?.offsetHeight || 35;
 let boardView = { scale: 0, lefty: null };
 function sizeBoard() {
+  if (PHONE) return sizePhoneBoard();
   const wrap = $('board-wrap'), svg = $('board'), pane = $('chart-pane');
   const avail = wrap.clientWidth;
   const unitsH = svg.viewBox.baseVal?.height;
@@ -1860,58 +1868,65 @@ $('viewport').addEventListener('wheel', (e) => {
   smoothScrollBy(dx);
 }, { passive: false });
 
-// Click and drag the neck to scroll it sideways.
-$('board-wrap').addEventListener('mousedown', (e) => {
+// Click and drag the neck to scroll it sideways (a finger on a phone too: pointer events; touch-action: none in CSS).
+// Positions are measured along the neck: the x of the screen, or its y when the phone turns the neck upright (neckTurn).
+const alongNeck = (e) => (boardView.turn === 90 ? e.clientY : boardView.turn === -90 ? -e.clientY : e.clientX);
+$('board-wrap').addEventListener('mousedown', (e) => { if (e.button === 0) e.preventDefault(); }); // no text selection or focus change
+$('board-wrap').addEventListener('pointerdown', (e) => {
   const wrap = e.currentTarget;
   boardMoved = false;
-  if (e.button !== 0) return;
-  if (e.clientY > wrap.getBoundingClientRect().top + wrap.clientHeight) return; // on the scrollbar itself
-  e.preventDefault();
+  if (e.button !== 0 || !e.isPrimary) return;
+  if (e.pointerType === 'mouse' && !boardView.turn && e.clientY > wrap.getBoundingClientRect().top + wrap.clientHeight) return; // on the scrollbar itself
+  const id = e.pointerId, slop = e.pointerType === 'mouse' ? 3 : 8; // a finger wobbles more than a mouse before it counts as a drag
   // Grabbed while bouncing back: carry on from where the neck is now, without a jump.
   const o = rubber;
   stopSmoothScroll(true);
-  const x0 = e.clientX, s0 = wrap.scrollLeft + (o < 0 ? -rubberRaw(-o) : o > 0 ? rubberRaw(o) : 0);
+  const x0 = alongNeck(e), s0 = wrap.scrollLeft + (o < 0 ? -rubberRaw(-o) : o > 0 ? rubberRaw(o) : 0);
   if (o) setRubber(o);
   // The grabbing hand shows only once the neck is really being dragged, never for a plain click (user).
   // Recent mouse positions, to know how fast the neck was moving when it is let go.
-  const trail = [{ x: e.clientX, t: performance.now() }];
+  const trail = [{ x: x0, t: performance.now() }];
   const move = (ev) => {
+    if (ev.pointerId !== id) return;
+    const at = alongNeck(ev);
     // Pulled past either end, the neck still follows the mouse, but less and less (a rubber band, like Apple's lists).
     // (The end is worked out from the neck's own width: a neck shifted right by the rubber band makes scrollWidth bigger.)
-    const want = s0 - (ev.clientX - x0), max = $('board').getBoundingClientRect().width - wrap.clientWidth;
+    const want = s0 - (at - x0), max = (parseFloat($('board').style.width) || 0) - wrap.clientWidth;
     wrap.scrollLeft = clamp(want, 0, Math.max(max, 0));
     setRubber(want < 0 ? -rubberPull(-want) : want > max ? rubberPull(want - Math.max(max, 0)) : 0);
-    if (!boardMoved && Math.abs(ev.clientX - x0) > 3) {
+    if (!boardMoved && Math.abs(at - x0) > slop) {
       boardMoved = true;
       wrap.classList.add('dragging');
       document.body.classList.add('board-dragging');
     }
     const now = performance.now();
-    trail.push({ x: ev.clientX, t: now });
+    trail.push({ x: at, t: now });
     while (trail.length > 2 && now - trail[0].t > 100) trail.shift();
   };
-  const up = () => {
+  const up = (ev) => {
+    if (ev.pointerId !== id) return;
     wrap.classList.remove('dragging');
     document.body.classList.remove('board-dragging');
-    window.removeEventListener('mousemove', move);
-    window.removeEventListener('mouseup', up);
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
     // Let go past an end: the neck springs back. Let go while moving: the neck keeps gliding and slows down (inertia).
     // Held still before letting go: it stops.
     if (rubber) { bounce(rubber, 0); return; }
     const now = performance.now(), a = trail[0], b = trail[trail.length - 1];
     if (now - b.t < 60 && b.t - a.t > 8) glide(-(b.x - a.x) / (b.t - a.t));
   };
-  window.addEventListener('mousemove', move);
-  window.addEventListener('mouseup', up);
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
 });
 
 // A click on the neck (not a drag) in the chord finder: which string, and which fret (-1 = the nut or left of it).
 // Outside the finder a click plays the note there (the nut or left of it: the open string).
 $('board').addEventListener('click', (e) => {
   if (boardMoved) return;
-  const svg = $('board'), ctm = svg.getScreenCTM();
-  if (!ctm) return;
-  const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+  const pt = boardPoint(e);
+  if (!pt) return;
   const n = tun().strings.length, boardH = GEOM.edge * 2 + GEOM.spacing * (n - 1);
   if (pt.y < -6 || pt.y > boardH + 6) return; // the fret numbers
   const x = prefs.lefty ? boardWidth(neckFrets()) - pt.x : pt.x;
@@ -1922,6 +1937,17 @@ $('board').addEventListener('click', (e) => {
   if (finder) finderClick(string, fret);
   else hearNote(string, Math.max(fret, openFret(string)));
 });
+
+// Where an event is on the neck drawing, in its own units. The neck turned upright on a phone (a CSS transform) is
+// worked out by hand: getScreenCTM doesn't count CSS transforms in every browser.
+function boardPoint(e) {
+  const svg = $('board'), t = boardView.turn;
+  if (!t) { const ctm = svg.getScreenCTM(); return ctm ? new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse()) : null; }
+  const r = svg.getBoundingClientRect(), k = svg.viewBox.baseVal.width / (parseFloat(svg.style.width) || 1);
+  const u = t === 90 ? e.clientY - r.top : r.bottom - e.clientY; // along the neck, from the drawing's left edge
+  const v = t === 90 ? r.right - e.clientX : e.clientX - r.left; // across it, from its top edge
+  return { x: u * k, y: v * k };
+}
 
 // Inertia after a drag: the neck glides on at the speed it was let go (px per ms) and slows down smoothly,
 // like scrolling on a phone. Stops at either end, or when the neck is grabbed, scrolled or zoomed.
@@ -2412,6 +2438,7 @@ function adoptCustomTuning(instrument, id, { name, spec }) {
 function renderDocTabs() {
   const row = $('doc-tabs');
   if (!row || !docs.length) return;
+  renderPhoneDoc();
   row.replaceChildren(...docs.map((d, i) => {
     const tab = el('div', { class: `doc-tab${i === activeDoc ? ' active' : ''}${isDirty(d) ? ' dirty' : ''}`, role: 'tab', 'aria-selected': i === activeDoc ? 'true' : 'false', 'data-uid': d.uid },
       el('span', { class: 'doc-tab-name' }, docName(d)),
@@ -3712,10 +3739,12 @@ function renderProg() {
 // One section: its tab (the name, written upwards) and its row of blocks, ending in the + box.
 function secRow(name, sec, list) {
   const lo = secStart(sec, list), items = list.filter((it) => secOf(it) === sec);
-  const add = el('div', { class: `pg-add${items.length ? '' : ' empty'}`, onclick: items.length ? () => {
+  // On a phone there is no dragging: a tap on the box (empty or not) adds the chord the neck shows.
+  const add = el('div', { class: `pg-add${items.length ? '' : ' empty'}`, onclick: items.length || PHONE ? () => {
     const c = progCandidate();
-    if (c) addToProg(c.id, c.bass, null, sec, c.frets); else status('Pick a chord in the chart first, or drag one here (double-click also adds it)');
-  } : null }, items.length ? ico('plus', 16) : list.length ? el('span', {}, 'Drag chords here from the Chord Chart')
+    if (c) addToProg(c.id, c.bass, null, sec, c.frets); else status(PHONE ? 'Pick a chord in Chords first, then tap + here' : 'Pick a chord in the chart first, or drag one here (double-click also adds it)');
+  } : null }, items.length ? ico('plus', 16) : PHONE ? [el('b', {}, 'Tap here to add the chord shown on the neck'), el('span', {}, 'Pick one in Chords first · Generate makes one up')]
+    : list.length ? el('span', {}, 'Drag chords here from the Chord Chart')
     : [el('b', {}, 'Drag chords here from the Chord Chart, or double-click them'),
       el('span', {}, 'A adds the chord shown on the neck · Generate (G) makes one up from the key')]);
   const strip = el('div', { class: 'pg-strip' }, items.map((it, j) => progBlock(it, lo + j)), add);
@@ -4711,6 +4740,153 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('blur', closeMenu);
 window.addEventListener('error', (e) => status(`Error: ${e.message}`));
 
+// ---------- Phone layout (the web version on a phone, 2026-12-13) ----------
+// Agreed with the user: the neck always runs along the phone's long side. Held upright it runs down the screen (nut at
+// the top, low string on the left; the drawing is turned with CSS, see neckTurn), with the chosen panel beside it on
+// the right; turned sideways it runs across, with the panel on the right. The panel shows one of Setup (the option
+// tiles + Info), Chords (the chart) or Progressions, picked in a tab bar at the bottom. The title bar shrinks to a menu
+// button (every menu inside), the project's name (a menu of the open projects and the File commands), undo and redo.
+// Touch: a swipe on the neck scrolls it (pointer events), press and hold = right-click (synthesised contextmenu).
+// The DOM is rearranged once at start (setupPhone); the desktop layout is never touched when PHONE is false.
+const PHONE_TABS = [
+  { id: 'setup', label: 'Setup', icon: 'key' },
+  { id: 'chart', label: 'Chords', icon: 'chart' },
+  { id: 'prog', label: 'Progressions', icon: 'progression' },
+];
+let phoneTab = 'chart';
+const phoneUpright = () => PHONE && innerHeight > innerWidth;
+// How far the neck drawing is turned (degrees): upright on a phone, 90 (nut at the top, low string on the left) or,
+// left-handed, -90 (nut at the top, low string on the right, like a mirrored chord chart). Otherwise 0.
+const neckTurn = () => (phoneUpright() ? (prefs.lefty ? -90 : 90) : 0);
+
+function setupPhone() {
+  document.body.classList.add('phone');
+  // Every pane is shown (the tab bar picks which one is in view); these are this device's own prefs.
+  Object.assign(prefs, { boardOpen: true, chartOpen: true, progOpen: true, sidebarHidden: false });
+  phoneTab = PHONE_TABS.some((t) => t.id === prefs.phoneTab) ? prefs.phoneTab : 'chart';
+  // The panel beside the neck holds the side panel, the chart and Progressions; the caption goes under both.
+  const panel = el('div', { id: 'phone-panel' });
+  panel.append($('sidebar'), $('chart-pane'), $('prog-pane'));
+  $('neck-area').after(panel);
+  $('viewport').append($('board-caption'));
+  // Title bar: a menu button first, the project's name in the middle.
+  const menuBtn = el('button', { id: 'phone-menu', class: 'icon-btn', 'aria-label': 'Menu', html: icon('menu', 20) });
+  menuBtn.addEventListener('click', () => {
+    if (menuState?.anchor === menuBtn) { closeMenu(); return; }
+    openMenu(menuBtn, MENUS.map((m) => ({ label: m.label, run: () => setTimeout(() => openMenu(menuBtn, m.items), 0) })));
+  });
+  const docBtn = el('button', { id: 'phone-doc' });
+  docBtn.addEventListener('click', () => {
+    if (menuState?.anchor === docBtn) { closeMenu(); return; }
+    openMenu(docBtn, [{ heading: 'Open projects' },
+      ...docs.map((d, i) => ({ label: `${docName(d)}${isDirty(d) ? ' •' : ''}`, checked: i === activeDoc, run: () => switchDoc(i) })),
+      '-', 'newDoc', 'openDoc', '-', 'saveDoc', 'saveDocAs', 'renameDoc', '-', 'closeDoc', 'closeOtherDocs']);
+  });
+  $('titlebar').prepend(menuBtn);
+  $('doc-title').append(docBtn); // #doc-name stays (updateTitle writes it) but is hidden on a phone
+  // Shorter words on the view switches, so the row above the neck fits a phone's width.
+  Object.assign(CMD.viewFind, { short: 'Find' });
+  Object.assign(CMD.posWhole, { short: 'Whole' });
+  Object.assign(CMD.shapeOne, { short: 'Shape' });
+  Object.assign(CMD.shapeAll, { short: 'All' });
+  // The tab bar at the bottom.
+  const bar = el('nav', { id: 'phone-tabs' }, PHONE_TABS.map((t) =>
+    el('button', { class: 'phone-tab', 'data-tab': t.id, onclick: () => setPhoneTab(t.id) }, ico(t.icon, 20), el('span', {}, t.label))));
+  $('bottom').prepend(bar);
+  // The bottom-pane commands pick a tab instead of switching panes on and off.
+  CMD.chordChart.run = () => setPhoneTab('chart');
+  CMD.progressions.run = () => setPhoneTab('prog');
+  CMD.fretboardPane.run = () => {};
+  orientPhone();
+  // Turning the phone: lay the neck out the other way (redraw it turned or not).
+  let turned = neckTurn();
+  window.addEventListener('resize', () => {
+    orientPhone();
+    if (neckTurn() !== turned) { turned = neckTurn(); boardView = { scale: 0, lefty: null }; drawBoard(); }
+  });
+  startLongPress();
+}
+function orientPhone() {
+  document.body.dataset.orient = phoneUpright() ? 'upright' : 'sideways';
+}
+function setPhoneTab(id) {
+  phoneTab = id;
+  if (prefs.phoneTab !== id) setPrefs({ phoneTab: id });
+  showPhoneTab();
+  if (id === 'chart') renderChart();
+  if (id === 'prog') renderProg();
+}
+function showPhoneTab() {
+  if (!PHONE) return;
+  $('sidebar').hidden = phoneTab !== 'setup';
+  $('chart-pane').hidden = phoneTab !== 'chart';
+  $('prog-pane').hidden = phoneTab !== 'prog';
+  for (const b of document.querySelectorAll('.phone-tab')) b.classList.toggle('on', b.dataset.tab === phoneTab);
+}
+function renderPhoneDoc() {
+  const b = $('phone-doc');
+  if (b) b.replaceChildren(...[el('span', { class: 'pd-name' }, docName()), isDirty() && el('span', { class: 'pd-dot' }, '•'), el('span', { class: 'pd-caret', html: DOWN_ARROW })].filter(Boolean));
+}
+
+// The neck on a phone: it fills the width of its column (upright: its strings across the column) or the height of
+// its row (sideways), and scrolls along its length. Upright, #board-wrap keeps its own unturned box (length × width)
+// and is turned with a CSS transform, so the scrolling code works along the neck as it does on a computer.
+function sizePhoneBoard() {
+  const wrap = $('board-wrap'), svg = $('board'), area = $('neck-area');
+  const unitsH = svg.viewBox.baseVal?.height;
+  const turn = neckTurn();
+  if (!unitsH) return { chartMax: MAX_CHART, progMax: MAX_CHART };
+  const pad = 7; // the scroller's padding across the neck (CSS)
+  // Upright, the neck's column is as wide as the neck at full size (a string every 28 px), at most half the screen.
+  if (turn) $('viewport').style.setProperty('--neck-w', `${Math.round(clamp(unitsH + pad + 4, 150, innerWidth * 0.5))}px`);
+  const along = turn ? area.clientHeight : area.clientWidth, across = turn ? area.clientWidth : area.clientHeight;
+  if (!along || !across) return { chartMax: MAX_CHART, progMax: MAX_CHART };
+  wrap.style.width = turn ? `${along}px` : '';
+  wrap.style.height = turn ? `${across}px` : '';
+  wrap.style.transform = turn === 90 ? `translateX(${across}px) rotate(90deg)` : turn === -90 ? `translateY(${along}px) rotate(-90deg)` : '';
+  wrap.classList.toggle('turned', !!turn);
+  const scale = clamp((across - pad) / unitsH, 0.45, 1.5);
+  const old = boardView;
+  let from = null;
+  if (old.scale && old.lefty === prefs.lefty && old.turn === turn) {
+    from = (prefs.lefty ? wrap.scrollWidth - wrap.clientWidth - wrap.scrollLeft : wrap.scrollLeft) / old.scale;
+  }
+  svg.style.width = `${Math.round(boardWidth(neckFrets()) * scale)}px`;
+  const max = wrap.scrollWidth - wrap.clientWidth;
+  const off = from == null ? 0 : from * scale;
+  stopSmoothScroll();
+  wrap.scrollLeft = prefs.lefty ? max - off : off;
+  boardView = { scale, lefty: prefs.lefty, turn };
+  updateNeckFade();
+  return { chartMax: MAX_CHART, progMax: MAX_CHART };
+}
+
+// Press and hold (touch) = right-click: after LONG_PRESS ms without moving, a contextmenu event goes to what is under
+// the finger, so every right-click menu (favourite a chord, a progression block's menu…) works on a phone. The mouse
+// events and the click that follow the finger lifting are swallowed, so the menu that opened stays open.
+const LONG_PRESS = 500;
+function startLongPress() {
+  let lp = null, fired = false, swallowUntil = 0;
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || !e.isPrimary) return;
+    clearTimeout(lp?.timer);
+    const target = e.target, x = e.clientX, y = e.clientY;
+    lp = { x, y, timer: setTimeout(() => {
+      lp = null;
+      fired = true;
+      target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2, buttons: 2, view: window }));
+    }, LONG_PRESS) };
+  }, true);
+  const cancel = (e) => {
+    if (lp && (e.type !== 'pointermove' || Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10)) { clearTimeout(lp.timer); lp = null; }
+    if (fired && e.type !== 'pointermove') { fired = false; swallowUntil = performance.now() + 450; }
+  };
+  for (const t of ['pointermove', 'pointerup', 'pointercancel']) document.addEventListener(t, cancel, true);
+  // On the window, in the capture phase: before any of the page's own listeners (several sit on document).
+  const swallow = (e) => { if (fired || performance.now() < swallowUntil) { e.stopImmediatePropagation(); e.preventDefault(); } };
+  for (const t of ['mousedown', 'mouseup', 'click']) window.addEventListener(t, swallow, true);
+}
+
 // ---------- Start ----------
 async function start() {
   await apiReady();
@@ -4759,6 +4935,7 @@ async function start() {
   prefs.prog7ths = prefs.prog7ths === true;
   for (const k of ['progAdv', 'progClick', 'progCount']) prefs[k] = prefs[k] === true;
   if (prefs.boardOpen === false && !prefs.chartOpen && !prefs.progOpen) prefs.boardOpen = true; // never an empty window
+  if (PHONE) setupPhone();
   delete prefs.soundSet; // the instrument picks the sound now
   audio.setVolume(prefs.volume);
   audio.setMuted(!prefs.sound);
