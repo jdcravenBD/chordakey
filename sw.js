@@ -1,6 +1,6 @@
 // ChordaKey offline copy (made by packaging/build_web.py: don't edit, rebuild).
 // Keeps every file of this version; a new build has a new CACHE name, so the phone fetches it once and drops the old one.
-const CACHE = 'chordakey-43dd15377d';
+const CACHE = 'chordakey-1f949b0b8a';
 const FILES = [
   "./",
   "app.js",

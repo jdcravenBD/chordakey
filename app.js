@@ -892,6 +892,8 @@ const CMD = {
   closeOtherDocs: { label: 'Close Other Tabs', icon: 'closeDoc', tip: 'Close every project tab but the one in front.', enabled: () => docs.length > 1, run: closeOtherDocs },
   nextDoc: { label: 'Next Tab', icon: 'next', key: 'Ctrl+Tab', tip: 'Go to the next project tab.', enabled: () => docs.length > 1, run: () => stepDoc(1) },
   prevDoc: { label: 'Previous Tab', icon: 'prev', key: 'Ctrl+Shift+Tab', tip: 'Go to the previous project tab.', enabled: () => docs.length > 1, run: () => stepDoc(-1) },
+  syncSettings: { label: 'Sync…', icon: 'sync', tip: 'Keep the same projects on your phone and your computer, through a private GitHub repository of yours.', run: () => syncDialog() },
+  syncNow: { label: 'Sync Now', icon: 'sync', tip: 'Send your saved projects to your other devices and get theirs, now.', enabled: () => WEB && webApi.syncInfo().linked, run: () => startSync(true) },
   projectsFolder: { label: 'Show Projects Folder', icon: 'folder', tip: 'Open the Projects folder in File Explorer.', run: () => call('show_projects_folder') },
   savePicture: soon('Save Picture', 'fretboard', 'a later phase', 'Save the fretboard as a picture to print. Coming in a later phase.'),
   shortcuts: { label: 'Keyboard Shortcuts', icon: 'keyboard', key: 'F1', tip: 'Every shortcut.', run: showShortcuts },
@@ -901,7 +903,7 @@ const CMD = {
 const SOUND_MENU = ['playScale', 'playStrum', 'playArp', '-', 'progPlay', 'progLoop', 'progFaster', 'progSlower', 'progClick', 'progCount', '-', 'soundOn', '-',
   { heading: 'Speed (scales, note by note)' }, 'speedSlow', 'speedMedium', 'speedFast'];
 const MENUS = [
-  { label: 'File', items: ['newDoc', 'openDoc', '-', 'saveDoc', 'saveDocAs', 'renameDoc', '-', 'closeDoc', 'closeOtherDocs', '-', 'nextDoc', 'prevDoc', '-', 'projectsFolder', '-', 'savePicture'] },
+  { label: 'File', items: ['newDoc', 'openDoc', '-', 'saveDoc', 'saveDocAs', 'renameDoc', '-', 'closeDoc', 'closeOtherDocs', '-', 'nextDoc', 'prevDoc', '-', 'projectsFolder', 'syncNow', 'syncSettings', '-', 'savePicture'] },
   { label: 'Edit', items: ['undo', 'redo', '-', 'randomKey', 'keyUp', 'keyDown', '-', 'capoUp', 'capoDown', 'capoReal', 'capoPlayed'] },
   { label: 'View', items: ['labelNames', 'labelIntervals', 'labelDegrees', '-', 'zoomIn', 'zoomOut', '-', 'lefty', '-', 'woodMaple', 'woodRosewood', '-', 'viewScale', 'viewChord', 'viewFind', '-', 'fretboardPane', 'chordChart', 'progressions', '-', 'themeLight', 'themeDark'] },
   { label: 'Tools', items: ['chordChart', 'chordsFit', 'chordsAll', '-', 'chordNotes', 'chordFeel', '-', 'chartFilter', 'chordsBorrowed', 'chordsFav', 'filterMain', 'sortUsual', 'sortFeel', 'filterReset', 'favChord', '-', 'posWhole', 'posOn', 'posBox', 'posNps', 'prevPos', 'nextPos', '-', 'shapeOne', 'shapeAll', 'prevShape', 'nextShape', 'prevBass', 'nextBass', 'clearChord', '-', 'finderShow', 'saveChord', 'savedChords', '-', 'progAdd', 'progAddSection', 'progRenameSection', 'progGenerate', 'progLen4', 'progLen8', 'prog7ths', 'progFindKey', 'progClear', 'progAdv', '-', 'newTuning', 'editTuning', 'deleteTuning'] },
@@ -1503,12 +1505,12 @@ function flushPrefs() {
   call('set_prefs', prefs);
 }
 // A phone may close the app at any moment once it's in the background: save what's waiting right away.
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'hidden') return;
+function flushAll() {
   if (sessionTimer) { clearTimeout(sessionTimer); writeSession(); }
   flushPrefs();
-});
-window.addEventListener('pagehide', () => { if (sessionTimer) { clearTimeout(sessionTimer); writeSession(); } flushPrefs(); });
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAll(); });
+window.addEventListener('pagehide', flushAll);
 
 function setFrets(n) {
   setDisplay({ frets: clamp(n, MIN_FRETS, neckFrets()) });
@@ -2648,7 +2650,7 @@ async function checkFiles() {
       if (!d.file || r.projects.some((p) => p.name === d.file)) continue;
       const to = movedTo(d, r.projects);
       if (to) { notes.push(`${d.file} is now ${to}`); d.file = to; }
-      else { notes.push(`${d.file} is no longer in the Projects folder: kept as Untitled ${nextUntitled()}`); d.untitled = nextUntitled(); d.file = null; d.base = null; }
+      else { notes.push(WEB ? `${d.file} was deleted on another device: kept here as Untitled ${nextUntitled()}` : `${d.file} is no longer in the Projects folder: kept as Untitled ${nextUntitled()}`); d.untitled = nextUntitled(); d.file = null; d.base = null; }
     }
     if (notes.length) { renderDocTabs(); updateTitle(); saveSession(); status(notes.join('; ')); }
   } finally { checkingFiles = false; }
@@ -2834,6 +2836,141 @@ async function renameDoc(d = curDoc()) {
     }
     await showModal({ title: 'Rename Project', iconName: 'warning', width: 420, body: el('p', {}, r.error) });
   }
+}
+
+// ---- Sync (web version only; webapi.js does the work) ----
+// Saved projects, saved chords, custom tunings and favourites go to a private GitHub repository of the user's and come
+// back on their other devices. Open tabs, unsaved changes and display settings stay on each device.
+let syncAsked = false; // the user asked for this sync (Sync Now, the dialog): say how it went even when nothing changed
+let syncStateEl = null; // the Sync dialog's state line while it is open
+
+function startSync(asked) {
+  syncAsked = asked;
+  if (asked) status('Syncing…');
+  const p = webApi.syncNow();
+  drawSyncState();
+  return p;
+}
+
+// Called the moment a sync brings a newer library (before anything else runs, so the old one is never saved over it).
+function applyPulledLibrary(out) {
+  const lib = out.library;
+  if (!lib) return;
+  if (lib.favorites) prefs.favorites = [...new Set(lib.favorites.filter((id) => typeof id === 'string' && /^\d+:/.test(id)))];
+  if (lib.customTunings) saveCustomTunings(lib.customTunings);
+  if (lib.customChords) applyCustomChords(lib.customChords);
+  fixTuning(); // the tuning in use may have been deleted on the other device
+  afterStateChange();
+}
+
+// After each sync: open tabs of projects changed elsewhere take the new version (unless they have unsaved changes
+// here: saving them replaces the other device's version), tabs of projects deleted or renamed elsewhere follow.
+async function afterSync(res) {
+  const asked = syncAsked;
+  syncAsked = false;
+  drawSyncState();
+  if (!res.ok) {
+    if (asked || res.code !== 'offline') status(`Sync: ${res.error}`);
+    return;
+  }
+  const reloaded = [];
+  for (const d of docs) {
+    if (!d.file || !res.pulled.some((n) => sameName(n, d.file))) continue;
+    const r = await call('read_project', d.file);
+    if (!r.ok || r.sig === d.sig) continue;
+    let live;
+    try { live = liveFromProject(r.data); } catch { continue; }
+    const clean = !isDirty(d);
+    d.file = r.name;
+    d.sig = r.sig;
+    if (!clean) continue;
+    d.base = setupJson(live.state);
+    if (d === curDoc()) applyLive(live); else d.live = live;
+    reloaded.push(d.file);
+  }
+  if (res.removed.length || res.renamed.length) await checkFiles(); // tabs follow renamed projects, deleted ones go untitled
+  if (reloaded.length) { renderDocTabs(); updateTitle(); saveSession(); }
+  const list = (names) => (names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', '));
+  const lib = res.library ? [res.library.customChords && 'saved chords', res.library.customTunings && 'custom tunings', res.library.favorites && 'favourites'].filter(Boolean) : [];
+  const news = [
+    res.pulled.length && `${list(res.pulled)} came from your other devices${reloaded.length ? ` (${reloaded.length > 1 ? 'tabs' : 'tab'} updated)` : ''}`,
+    ...res.renamed.map(([from, to]) => `${from} was renamed ${to}`),
+    res.removed.length && `${list(res.removed)} deleted there`,
+    lib.length && `${lib.join(', ')} updated`,
+  ].filter(Boolean);
+  if (news.length) status(`Synced: ${news.join('; ')}`);
+  else if (asked) status(res.pushed.length ? `Synced: sent ${list(res.pushed)}` : 'Synced: everything is up to date');
+}
+
+function drawSyncState() {
+  if (!syncStateEl?.isConnected) return;
+  const i = webApi.syncInfo();
+  syncStateEl.classList.toggle('warn', !i.running && !!i.error);
+  syncStateEl.textContent = i.running ? 'Syncing…' : i.error ? i.error : i.last ? `Last synced: ${whenText(i.last)}` : 'Not synced yet.';
+}
+
+async function syncDialog() {
+  if (!WEB) return;
+  const info = webApi.syncInfo();
+  if (info.linked && !info.keyRefused) return syncStatusDialog();
+  // Not set up yet, or GitHub turned the key down (expired, deleted): ask for a (new) key.
+  const again = info.linked;
+  const repo = el('input', { type: 'text', class: 'pj-input', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', placeholder: 'owner/chordakey-projects', value: again ? info.repo : info.suggest });
+  const key = el('input', { type: 'password', class: 'pj-input', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', placeholder: 'github_pat_…' });
+  const msg = el('div', { class: 'sync-msg' });
+  let busy = false;
+  const connect = async () => {
+    if (busy) return;
+    busy = true;
+    msg.classList.remove('warn');
+    msg.textContent = 'Checking with GitHub…';
+    const r = await webApi.linkSync(repo.value, key.value);
+    busy = false;
+    if (!r.ok) { msg.classList.add('warn'); msg.textContent = r.error; return; }
+    closeModal('linked');
+  };
+  for (const input of [repo, key]) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); connect(); } });
+  const done = showModal({ title: 'Sync Projects', iconName: 'sync', width: 500, body: el('div', { class: 'sync' },
+    again ? el('p', { class: 'sync-state warn' }, 'GitHub didn’t accept the access key: it may have expired or been deleted. Make a new one (step 1) and paste it below.') : null,
+    el('p', {}, 'Keep the same projects on your phone and your computer. ChordaKey keeps a copy of them in a ', el('b', {}, 'private'), ' repository on your GitHub account.'),
+    el('ol', {},
+      el('li', {}, el('a', { href: 'https://github.com/settings/personal-access-tokens/new', target: '_blank', rel: 'noopener' }, 'Make an access key on GitHub'),
+        ' (a “fine-grained token”). Under ', el('b', {}, 'Repository access'), ' pick ', el('b', {}, 'Only select repositories'), ' and choose your projects repository. Under ',
+        el('b', {}, 'Permissions'), ', set ', el('b', {}, 'Contents'), ' to ', el('b', {}, 'Read and write'), '. Pick the longest expiry offered.'),
+      el('li', {}, 'Copy the key and paste it below. Do the same on each device (the same key, or one more made the same way).')),
+    el('label', { class: 'ct-label' }, el('span', { class: 'sync-lbl' }, 'Repository'), repo),
+    el('label', { class: 'ct-label' }, el('span', { class: 'sync-lbl' }, 'Access key'), key),
+    msg,
+    el('p', { class: 'muted sync-note' }, 'The key stays in this browser only, and can open that one repository and nothing else.')),
+  buttons: [...(again ? [{ label: 'Stop Syncing', value: 'stop', left: true }] : []), { label: 'Cancel', value: undefined }, { label: 'Connect', value: 'connect', primary: true, run: () => { connect(); return false; } }] });
+  requestAnimationFrame(() => (repo.value ? key : repo).focus());
+  const v = await done;
+  if (v === 'stop') { webApi.unlinkSync(); refreshCommands(); status('Sync is off on this device'); return; }
+  if (v !== 'linked') return;
+  startSync(true);
+  syncStatusDialog();
+}
+
+async function syncStatusDialog() {
+  const i = webApi.syncInfo();
+  syncStateEl = el('div', { class: 'sync-state' });
+  const v = await (async () => {
+    const p = showModal({ title: 'Sync Projects', iconName: 'sync', width: 480, body: el('div', { class: 'sync' },
+      el('p', {}, 'Sync is on. Your saved projects, saved chords, custom tunings and favourites go to ', el('b', {}, i.repo),
+        ' on GitHub and come back on your other devices. ChordaKey syncs by itself whenever something changes.'),
+      syncStateEl,
+      el('p', { class: 'muted sync-note' }, `Open tabs, unsaved changes and display settings stay on each device: save a project${PHONE ? '' : ' (Ctrl+S)'} to send it.`)),
+    buttons: [{ label: 'Stop Syncing…', value: 'stop', left: true }, { label: 'Close', value: undefined },
+      { label: 'Sync Now', value: 'now', primary: true, run: () => { startSync(true); return false; } }] });
+    drawSyncState();
+    return p;
+  })();
+  syncStateEl = null;
+  if (v !== 'stop') return;
+  if (!await confirmBox('Stop Syncing', 'Stop syncing on this device? Your projects stay here and on GitHub. To sync again, you’ll paste the access key again.', 'Stop Syncing')) return;
+  webApi.unlinkSync();
+  refreshCommands();
+  status('Sync is off on this device');
 }
 
 // Close a tab; asks first when it has unsaved changes. The last tab closing leaves a fresh "Untitled 1".
@@ -4780,7 +4917,7 @@ function setupPhone() {
     if (menuState?.anchor === docBtn) { closeMenu(); return; }
     openMenu(docBtn, [{ heading: 'Open projects' },
       ...docs.map((d, i) => ({ label: `${docName(d)}${isDirty(d) ? ' •' : ''}`, checked: i === activeDoc, run: () => switchDoc(i) })),
-      '-', 'newDoc', 'openDoc', '-', 'saveDoc', 'saveDocAs', 'renameDoc', '-', 'closeDoc', 'closeOtherDocs']);
+      '-', 'newDoc', 'openDoc', '-', 'saveDoc', 'saveDocAs', 'renameDoc', '-', 'closeDoc', 'closeOtherDocs', '-', 'syncNow', 'syncSettings']);
   });
   $('titlebar').prepend(menuBtn);
   $('doc-title').append(docBtn); // #doc-name stays (updateTitle writes it) but is hidden on a phone
@@ -4890,7 +5027,7 @@ function startLongPress() {
 // ---------- Start ----------
 async function start() {
   await apiReady();
-  if (WEB) { webApi.start(); delete CMD.projectsFolder; }
+  if (WEB) { webApi.start(); delete CMD.projectsFolder; } else { delete CMD.syncNow; delete CMD.syncSettings; }
   config = await call('get_config');
   try {
     const p = await call('get_prefs');
@@ -4961,6 +5098,7 @@ async function start() {
   }
   document.body.dataset.ready = '1';
   preloadSound();
+  if (WEB) webApi.startSync({ before: flushAll, pulled: applyPulledLibrary, after: afterSync });
   if (DEV) window.__ck = { audio, scaleSoundNotes, chordSoundNotes, pitchAt, soundSet, // for testing in a browser
     get state() { return state; }, get view() { return view; }, get found() { return found; }, get progSel() { return progSel; },
     shapeInfo, shownChord, progCandidate, strumOf, strokes, startBeats, playRange, setScope, itemFrets, progItemNotes, resolveItem, setState, setShape, showProgItem, runCmd, finderClick, setFinder, showFound, selectChord, setBass };

@@ -1351,3 +1351,15 @@ body.phone #doc-name, body.phone #hud .wood-pick, body.phone #hud .sep { display
 body.phone #view-bar { gap: 6px; }
 body.phone .pg-add.empty { min-width: 0; padding: 4px 8px; height: auto; min-height: 52px; cursor: pointer; }
 body.phone .pg-strip { flex-wrap: wrap; }
+
+/* Sync dialog (web version) */
+.sync p { margin: 0 0 10px; line-height: 1.45; }
+.sync ol { margin: 0 0 12px; padding-left: 20px; line-height: 1.45; }
+.sync li { margin-bottom: 6px; }
+.sync a { color: var(--accent); }
+.sync .ct-label { margin-top: 8px; }
+.sync-lbl { width: 80px; flex: none; }
+.sync-msg { min-height: 18px; margin: 8px 0 0 90px; font-size: 12px; overflow-wrap: anywhere; }
+.sync-msg.warn, .sync-state.warn { color: #c2410c; }
+.sync-state { margin: 4px 0 12px; font-weight: 600; overflow-wrap: anywhere; }
+.sync-note { font-size: 11px; margin: 6px 0 0 !important; }
