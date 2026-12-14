@@ -4273,6 +4273,9 @@ function markChartChips() {
     name.textContent = full ? cName(shown) : b.dataset.name;
     if (notes) notes.textContent = full ? chordNotes(shown) : b.dataset.notes;
   }
+  // The phone's chord wheel: an orange dot on the slice of the chord shown.
+  const pc = id ? +id.split(':')[0] : null;
+  for (const s of document.querySelectorAll('#chart .cw-slice')) s.classList.toggle('shown', +s.dataset.pc === pc);
 }
 
 // ---------- Favourite chords ----------
@@ -4370,23 +4373,77 @@ function renderChart() {
   const favCol = prefs.favCol ? el('section', { class: 'ccol favs' },
     el('header', { class: 'ccol-head' }, el('b', { class: 'cnote' }, 'Favorites'), el('span', { class: 'cdeg' }, ''), el('span', { class: 'ccount' }, String(favs.length))),
     el('div', { class: 'ccol-body' }, favs.length ? favs.map(chordButton) : el('div', { class: 'ccol-empty' }, prefs.favorites.length ? 'Hidden by the filter' : 'Right-click a chord to add it'))) : null;
-  const grid = el('div', { class: `chart-cols${all ? ' all' : ''}`, style: `--n:${cols.length + (foundCol ? 1 : 0) + (favCol ? 1 : 0)}` }, foundCol, favCol, cols.map((col) => {
+  const colEls = cols.map((col) => {
     const chords = chartShown(col.chords);
     const n = chords.filter((c) => c.fits).length;
     return el('section', { class: `ccol${col.pc === key().rootPc ? ' keynote' : ''}${col.note ? '' : col.borrowed && prefs.borrowed ? ' borrowed' : ' outside'}` },
       el('header', { class: 'ccol-head' },
         el('b', { class: 'cnote' }, played(pretty(col.name))), el('span', { class: 'cdeg' }, colDegree(col), col.pc === key().rootPc && col.roman ? ' (root)' : ''), el('span', { class: 'ccount' }, String(n))),
       el('div', { class: 'ccol-body' }, chords.length ? chords.map(chordButton) : el('div', { class: 'ccol-empty' }, col.chords.length ? 'Hidden by the filter' : 'No chord fits on this note')));
-  }));
-  const old = $('chart').querySelector('.chart-body'); // a redraw (a star clicked, a toggle) keeps the chart where it was scrolled
-  const [left, top] = old ? [old.scrollLeft, old.scrollTop] : [0, 0];
-  const body = el('div', { class: 'chart-body' }, grid);
-  $('chart').replaceChildren(head, body);
-  body.scrollLeft = left; body.scrollTop = top;
+  });
+  if (PHONE) { // the phone's Chords tab: the note wheel and the chords of the note picked in it
+    const wb = wheelBody(cols, colEls, foundCol, favCol);
+    $('chart').replaceChildren(head, wb);
+    wb._restore();
+  } else {
+    const grid = el('div', { class: `chart-cols${all ? ' all' : ''}`, style: `--n:${cols.length + (foundCol ? 1 : 0) + (favCol ? 1 : 0)}` }, foundCol, favCol, colEls);
+    const old = $('chart').querySelector('.chart-body'); // a redraw (a star clicked, a toggle) keeps the chart where it was scrolled
+    const [left, top] = old ? [old.scrollLeft, old.scrollTop] : [0, 0];
+    const body = el('div', { class: 'chart-body' }, grid);
+    $('chart').replaceChildren(head, body);
+    body.scrollLeft = left; body.scrollTop = top;
+  }
   slideSegs(head); // slide the toggles' blocks over from where they were last shown
   markChartChips();
   if (filterPop) renderFilterPop();
   refreshCommands();
+}
+
+// ---------- Chord wheel (the Chords tab on a phone, user 2026-12-14) ----------
+// The chart's columns become slices of a pie, from the key note at the top, clockwise. A tap on a slice lists that
+// note's chords on the right; the button in the middle lists every column (Found and Favorites first). wheelSel = the
+// pitch class picked, or 'all'. Not saved; a key change that drops the note picked goes back to 'all'.
+let wheelSel = 'all';
+function wheelBody(cols, colEls, foundCol, favCol) {
+  if (wheelSel !== 'all' && !cols.some((c) => c.pc === wheelSel)) wheelSel = 'all';
+  const old = $('chart').querySelector('.cw-list');
+  const top = old && old.dataset.sel === String(wheelSel) ? old.scrollTop : 0; // a redraw of the same note keeps its place
+  const list = el('div', { class: 'cw-list', 'data-sel': String(wheelSel) }, foundCol,
+    wheelSel === 'all' ? [favCol, colEls] : colEls[cols.findIndex((c) => c.pc === wheelSel)]);
+  const wheel = el('div', { class: 'cw-wheel', html: chordWheelSvg(cols) });
+  wheel.addEventListener('click', (e) => {
+    const s = e.target.closest('[data-pc]');
+    if (!s) return;
+    wheelSel = s.dataset.pc === 'all' ? 'all' : +s.dataset.pc;
+    renderChart();
+  });
+  const body = el('div', { class: 'cw-body' }, wheel, list);
+  body._restore = () => { list.scrollTop = top; };
+  return body;
+}
+function chordWheelSvg(cols) {
+  const n = cols.length, R = 98, r = 36, step = (2 * Math.PI) / n;
+  const pt = (rad, a) => `${(rad * Math.cos(a)).toFixed(2)} ${(rad * Math.sin(a)).toFixed(2)}`;
+  const big = n <= 8 ? 15 : 11.5, small = n <= 8 ? 8.5 : 7;
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const slices = cols.map((col, i) => {
+    const mid = -Math.PI / 2 + i * step, a0 = mid - step / 2, a1 = mid + step / 2;
+    const large = step > Math.PI ? 1 : 0;
+    const d = `M${pt(r, a0)} L${pt(R, a0)} A${R} ${R} 0 ${large} 1 ${pt(R, a1)} L${pt(r, a1)} A${r} ${r} 0 ${large} 0 ${pt(r, a0)}Z`;
+    const lr = (R + r) / 2 + 2, sub = col.roman || (col.note ? (col.note.iv === '1' ? '1' : pretty(col.note.iv)) : '');
+    const [x, y] = pt(lr, mid).split(' ').map(Number);
+    const [mx, my] = pt(R - 7, mid).split(' ').map(Number);
+    const cls = ['cw-slice', col.pc === key().rootPc ? 'key' : '', col.note ? '' : col.borrowed && prefs.borrowed ? 'borrowed' : 'out',
+      wheelSel === col.pc ? 'on' : '', chartShown(col.chords).length ? '' : 'empty'].filter(Boolean).join(' ');
+    const name = played(pretty(col.name));
+    return `<g class="${cls}" data-pc="${col.pc}" role="button" aria-label="${esc(name)} chords">`
+      + `<path d="${d}"/><circle class="cw-mark" cx="${mx}" cy="${my}" r="3.2"/>`
+      + `<text x="${x}" y="${sub ? y + 1 : y + big * 0.36}" font-size="${big}">${esc(name)}</text>`
+      + (sub ? `<text class="cw-sub" x="${x}" y="${y + small + 3}" font-size="${small}">${esc(sub)}</text>` : '') + '</g>';
+  }).join('');
+  const mid = `<g class="cw-mid${wheelSel === 'all' ? ' on' : ''}" data-pc="all" role="button" aria-label="All chords">`
+    + `<circle r="${r - 4}"/><text y="4.5" font-size="12.5">All</text></g>`;
+  return `<svg viewBox="-100 -100 200 200" class="cw-svg">${slices}${mid}</svg>`;
 }
 
 // ---------- Chord chart filter (the Filter ▾ pop-up in the chart toolbar) ----------
@@ -4968,21 +5025,26 @@ function renderPhoneDoc() {
 // The neck on a phone: it fills the width of its column (upright: its strings across the column) or the height of
 // its row (sideways), and scrolls along its length. Upright, #board-wrap keeps its own unturned box (length × width)
 // and is turned with a CSS transform, so the scrolling code works along the neck as it does on a computer.
+const UPRIGHT_FRETS = 3;
 function sizePhoneBoard() {
   const wrap = $('board-wrap'), svg = $('board'), area = $('neck-area');
   const unitsH = svg.viewBox.baseVal?.height;
   const turn = neckTurn();
   if (!unitsH) return { chartMax: MAX_CHART, progMax: MAX_CHART };
   const pad = 7; // the scroller's padding across the neck (CSS)
-  // Upright, the neck's column is as wide as the neck at full size (a string every 28 px), at most half the screen.
-  if (turn) $('viewport').style.setProperty('--neck-w', `${Math.round(clamp(unitsH + pad + 4, 150, innerWidth * 0.5))}px`);
+  // Upright, the neck runs down the full width of the screen above the panel (user, 2026-12-14).
   const along = turn ? area.clientHeight : area.clientWidth, across = turn ? area.clientWidth : area.clientHeight;
   if (!along || !across) return { chartMax: MAX_CHART, progMax: MAX_CHART };
   wrap.style.width = turn ? `${along}px` : '';
   wrap.style.height = turn ? `${across}px` : '';
   wrap.style.transform = turn === 90 ? `translateX(${across}px) rotate(90deg)` : turn === -90 ? `translateY(${along}px) rotate(-90deg)` : '';
   wrap.classList.toggle('turned', !!turn);
-  const scale = clamp((across - pad) / unitsH, 0.45, 1.5);
+  // Upright it also shows at least the nut + UPRIGHT_FRETS frets (so it may be narrower than the screen).
+  const scale = clamp(Math.min((across - pad) / unitsH, turn ? along / boardWidth(UPRIGHT_FRETS) : Infinity), 0.45, 1.5);
+  // A neck narrower than the screen (capped at 1.5×) sits in the middle of it.
+  const spare = turn ? Math.max(0, across - pad - unitsH * scale) : 0;
+  wrap.style.paddingTop = turn ? `${4 + Math.floor(spare / 2)}px` : '';
+  wrap.style.paddingBottom = turn ? `${3 + Math.ceil(spare / 2)}px` : '';
   const old = boardView;
   let from = null;
   if (old.scale && old.lefty === prefs.lefty && old.turn === turn) {

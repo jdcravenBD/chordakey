@@ -1301,8 +1301,10 @@ body.phone #doc-title { pointer-events: auto; padding: 0 4px; display: flex; jus
 
 /* The fretboard area: a grid of the view bar, the neck, the panel and the caption. */
 body.phone #viewport { display: grid; overflow: hidden; scrollbar-gutter: auto; justify-content: stretch; }
-body.phone[data-orient="upright"] #viewport { grid-template-columns: var(--neck-w, 200px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas: "bar bar" "neck panel" "cap cap"; }
+/* Upright: the neck runs down the full width, its caption under it, then the panel at the bottom (user, 2026-12-14). */
+body.phone[data-orient="upright"] #viewport { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto clamp(230px, 44%, 420px);
+  grid-template-areas: "bar" "neck" "cap" "panel"; }
+body.phone[data-orient="upright"] #phone-panel { border-left: none; border-top: 1px solid var(--border-strong); }
 body.phone[data-orient="sideways"] #viewport { grid-template-columns: minmax(0, 1fr) minmax(250px, 40%); grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas: "bar panel" "neck panel" "cap panel"; }
 body.phone #view-bar { grid-area: bar; padding: 4px 6px 4px; }
@@ -1335,6 +1337,33 @@ body.phone .chart-body { container-type: inline-size; scroll-snap-type: x mandat
 body.phone .chart-cols, body.phone .chart-cols.all { grid-template-columns: repeat(var(--n), 100cqw); gap: 6px; }
 body.phone[data-orient="sideways"] .chart-cols, body.phone[data-orient="sideways"] .chart-cols.all { grid-template-columns: repeat(var(--n), calc((100cqw - 6px) / 2)); }
 body.phone .ccol { scroll-snap-align: start; }
+/* The chord wheel (Chords tab): the scale's notes as slices of a pie on the left, the chords of the slice picked on
+   the right; the middle button lists them all. */
+.cw-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 8px; padding: 6px; container-type: size; }
+.cw-wheel { flex: none; width: min(48cqw, 100cqh); align-self: center; }
+.cw-svg { display: block; width: 100%; height: auto; overflow: visible; -webkit-user-select: none; user-select: none; }
+.cw-svg [role="button"] { cursor: pointer; }
+.cw-slice path { fill: var(--note-scale); stroke: var(--panel); stroke-width: 2.2; stroke-linejoin: round; transition: fill 0.15s; }
+.cw-slice.key path { fill: var(--note-root); }
+.cw-slice.borrowed path { fill: color-mix(in srgb, var(--borrowed) 24%, var(--panel)); }
+.cw-slice.out path { fill: var(--panel-2); }
+.cw-slice text { fill: var(--note-text); font-weight: 700; text-anchor: middle; pointer-events: none; }
+.cw-slice .cw-sub { font-weight: 600; opacity: 0.7; }
+.cw-slice.borrowed text { fill: var(--borrowed); }
+.cw-slice.out text { fill: var(--faint); font-weight: 400; }
+.cw-slice.empty path, .cw-slice.empty text { opacity: 0.45; }
+.cw-slice.on path { fill: var(--accent); opacity: 1; }
+.cw-slice.on text { fill: #fff; opacity: 1; }
+.cw-slice:active path { filter: brightness(0.9); }
+.cw-mark { display: none; fill: var(--note-chord); stroke: var(--panel); stroke-width: 1.2; pointer-events: none; }
+.cw-slice.shown .cw-mark { display: block; }
+.cw-mid circle { fill: var(--panel-2); stroke: var(--border-strong); stroke-width: 1; transition: fill 0.15s; }
+.cw-mid text { fill: var(--text); font-weight: 700; text-anchor: middle; pointer-events: none; }
+.cw-mid.on circle { fill: var(--accent); stroke: var(--accent); }
+.cw-mid.on text { fill: #fff; }
+.cw-mid:active circle { filter: brightness(0.9); }
+.cw-list { flex: 1 1 auto; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; overscroll-behavior: contain; }
+.cw-list .ccol { flex: none; }
 body.phone .chord { min-height: 30px; }
 body.phone .prog-head { overflow-x: auto; scrollbar-width: none; }
 
